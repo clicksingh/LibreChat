@@ -6,14 +6,19 @@
  * Cross-conversation reuse requires a matching, user-owned Mongo file record.
  */
 const { createHash } = require('crypto');
-/** The CodeAPI priming path legitimately replays generated CSV registers.
- * Keep this restricted to non-executable data formats; file identity, owner,
- * tenant, scope, size and source SHA are checked separately below. */
-const SAFE_DATA_FILE = /\.(?:docx|pdf|xlsx|csv)$/i;
+/** CodeAPI accepts bounded, non-executable office/web/image inputs.
+ * File identity, owner, tenant, scope, size and source SHA are checked
+ * separately below before any sandbox grant is issued. */
+const SAFE_INPUT_FILE = /\.(?:docx|pdf|odt|txt|md|html?|xlsx|xls|csv|ods|pptx|png|jpe?g|webp|gif)$/i;
 const SAFE = /^[A-Za-z0-9._-]{1,200}$/;
 const NAME = /^[A-Za-z0-9_. -]{1,180}$/;
 const LIMIT = 20;
-const MAX_BYTES = 25 * 1024 * 1024;
+const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
+const configuredMaxBytes = Number(process.env.CODEAPI_FILE_MAX_BYTES);
+const MAX_BYTES =
+  Number.isSafeInteger(configuredMaxBytes) && configuredMaxBytes > 0
+    ? configuredMaxBytes
+    : DEFAULT_MAX_BYTES;
 
 function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
   const userId = String(req?.user?.id || '');
@@ -41,7 +46,7 @@ function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
       !SAFE.test(ref.storage_session_id) ||
       !SAFE.test(ref.id) ||
       !NAME.test(name) ||
-      !SAFE_DATA_FILE.test(name) ||
+      !SAFE_INPUT_FILE.test(name) ||
       (ref.kind === 'user' && ref.resource_id !== userId) ||
       (ref.kind === 'project' && (!projectId || projectId !== ref.resource_id))
     ) {

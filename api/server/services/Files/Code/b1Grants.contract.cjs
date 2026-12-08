@@ -147,9 +147,30 @@ test('reject model forged ref, missing DB, conflicting records and bad extension
     assert.throws(() => grants([executable]), /UNVERIFIED/);
   }
 });
+test('office, web and image inputs used by CodeAPI remain grantable', () => {
+  const inputs = [
+    file('page.html', 'f-html'),
+    file('photo.png', 'f-png'),
+    file('photo.jpg', 'f-jpg'),
+    file('notes.md', 'f-md'),
+    file('slides.pptx', 'f-pptx'),
+  ];
+  assert.deepEqual(grants(inputs).map((g) => g.name), inputs.map((f) => f.filename));
+});
+
+test('generated PDFs up to CodeAPI 50 MiB boundary remain grantable', () => {
+  const roma = { ...a, filename: 'Combined_Parts_1-4.pdf', bytes: 42925916 };
+  roma.metadata = {
+    ...a.metadata,
+    codeEnvRef: { ...a.metadata.codeEnvRef, file_id: 'f-roma-book' },
+  };
+  const got = authorizedFileGrants({ req: req(), sessionFiles: [ref(roma)], dbFiles: [roma] });
+  assert.equal(got[0].bytes, 42925916);
+});
+
 test('oversized, zero-byte and too-many inputs cannot be signed', () => {
   assert.throws(() => grants([{ ...a, bytes: 0 }]), /UNVERIFIED/);
-  assert.throws(() => grants([{ ...a, bytes: 25 * 1024 * 1024 + 1 }]), /UNVERIFIED/);
+  assert.throws(() => grants([{ ...a, bytes: 50 * 1024 * 1024 + 1 }]), /UNVERIFIED/);
   assert.throws(
     () =>
       authorizedFileGrants({

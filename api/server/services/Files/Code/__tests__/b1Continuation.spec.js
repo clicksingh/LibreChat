@@ -7,7 +7,14 @@ const { resolveAuthorizedFileGrants } = require('../b1Grants');
 describe('B1 generated-file continuation across persisted conversation turns', () => {
   const owner = 'synthetic-owner';
   const session = 'synthetic-storage-session';
-  const filenameTypes = ['bank-map.csv', 'reverse-map.csv', 'account-index.xlsx'];
+  const filenameTypes = [
+    'bank-map.csv',
+    'reverse-map.csv',
+    'account-index.xlsx',
+    'Combined_Parts_1-4.pdf',
+    'banner.png',
+    'page.html',
+  ];
   const records = filenameTypes.map((filename, i) => {
     const fileId = `logical-file-${i}`;
     const codeId = `storage-file-${i}`;
@@ -18,7 +25,7 @@ describe('B1 generated-file continuation across persisted conversation turns', (
       conversationId: 'synthetic-conversation',
       context: 'execute_code',
       filename,
-      bytes: 50 + i,
+      bytes: filename === 'Combined_Parts_1-4.pdf' ? 42925916 : 50 + i,
       metadata: {
         codeEnvRef: { kind: 'user', id: owner, storage_session_id: session, file_id: codeId },
       },
@@ -67,7 +74,7 @@ describe('B1 generated-file continuation across persisted conversation turns', (
     return { thread, initialSessions, seen, grants };
   }
 
-  it('preserves both CSV outputs and XLSX on turn two without importing a sibling branch', async () => {
+  it('preserves generated office, large PDF, image and HTML inputs on turn two without importing a sibling branch', async () => {
     const result = await hydrateTurn('user-continue');
     expect(result.thread.fileIds).toEqual(records.map((r) => r.file_id));
     expect(result.initialSessions.get(Constants.EXECUTE_CODE).files).toHaveLength(3);
