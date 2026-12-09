@@ -46,6 +46,7 @@ def main(command):
             subprocess.run(command, check=True)
             verify_fence_enabled()
             subprocess.run(['curl','-fsS','--max-time','10','-o','/dev/null','http://127.0.0.1:3080/'], check=True)
+            subprocess.run(['/opt/cbhr-ai/ops/assert-code-input-contract.py'], check=True)
             healthy = True
             print('MAINTENANCE_CUTOVER_PASS')
             return 0
