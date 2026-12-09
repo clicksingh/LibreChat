@@ -5,6 +5,7 @@ import {
   extractDiscoveredToolsFromHistory,
   getRunDiscoveredTools,
   getReasoningKey,
+  isOpenAICompatibleRunProvider,
   isDeepSeekReasoningProvider,
   shouldReplayReasoningContent,
   anyAgentReplaysReasoningContent,
@@ -307,6 +308,39 @@ describe('isDeepSeekReasoningProvider', () => {
       isDeepSeekReasoningProvider(Providers.OPENROUTER, 'mistral/deepseek-distilled-foo'),
     ).toBe(false);
     expect(isDeepSeekReasoningProvider(undefined, 'community/deepseek-r1')).toBe(false);
+  });
+});
+
+describe('isOpenAICompatibleRunProvider', () => {
+  const appConfig = {
+    endpoints: {
+      custom: [
+        {
+          name: 'CBHR AI',
+          apiKey: 'test-key',
+          baseURL: 'http://aibridge:4103/v1',
+          models: { default: ['deepseek-v4.1-flash'], fetch: false },
+        },
+        {
+          name: 'Native Claude',
+          provider: 'anthropic',
+          apiKey: 'test-key',
+          baseURL: 'http://anthropic-proxy/v1',
+          models: { default: ['claude-test'], fetch: false },
+        },
+      ],
+    },
+  } as Parameters<typeof isOpenAICompatibleRunProvider>[1];
+
+  it('recognizes managed custom endpoints that resolve through ChatOpenAI', () => {
+    expect(isOpenAICompatibleRunProvider('CBHR AI', appConfig)).toBe(true);
+    expect(isOpenAICompatibleRunProvider(Providers.OPENAI, appConfig)).toBe(true);
+    expect(isOpenAICompatibleRunProvider(Providers.DEEPSEEK, appConfig)).toBe(true);
+  });
+
+  it('does not apply OpenAI parallel-tool controls to native Anthropic custom endpoints', () => {
+    expect(isOpenAICompatibleRunProvider('Native Claude', appConfig)).toBe(false);
+    expect(isOpenAICompatibleRunProvider(Providers.ANTHROPIC, appConfig)).toBe(false);
   });
 });
 

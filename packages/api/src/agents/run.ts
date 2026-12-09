@@ -271,6 +271,37 @@ const customProviders = new Set([
   KnownEndpoints.ollama,
 ]);
 
+/**
+ * Whether the agent provider ultimately uses the OpenAI-compatible chat client.
+ * Ephemeral custom endpoints keep their display name as `agent.provider` (for
+ * example "CBHR AI"), so checking only `Providers.OPENAI` misses them even
+ * though `getProviderConfig()` correctly resolves them to OpenAI. Native
+ * Anthropic custom endpoints resolve to ANTHROPIC and remain excluded.
+ */
+export function isOpenAICompatibleRunProvider(
+  rawProvider: string,
+  appConfig?: AppConfig,
+): boolean {
+  const mapped =
+    (providerEndpointMap[rawProvider as keyof typeof providerEndpointMap] as unknown as Providers) ??
+    rawProvider;
+  if (mapped === Providers.OPENAI || customProviders.has(mapped as Providers)) {
+    return true;
+  }
+  if (!appConfig) {
+    return false;
+  }
+  try {
+    const { overrideProvider } = getProviderConfig({ provider: rawProvider, appConfig });
+    return (
+      overrideProvider === Providers.OPENAI ||
+      customProviders.has(overrideProvider as Providers)
+    );
+  } catch {
+    return false;
+  }
+}
+
 type AgentReasoningKey = 'reasoning_content' | 'reasoning';
 
 function includesOpenRouter(value?: string | null): boolean {
@@ -1404,7 +1435,7 @@ export async function createRun({
 
     const toolNames = (agent.toolDefinitions ?? []).map((definition) => definition.name);
     if (
-      provider === Providers.OPENAI &&
+      isOpenAICompatibleRunProvider(agent.provider, appConfig) &&
       requiresSequentialCBBridgeToolCalls(toolNames)
     ) {
       const openAIConfig = llmConfig as t.RunLLMConfig & OpenAIClientOptions;
