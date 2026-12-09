@@ -17,6 +17,7 @@
  *   }
  */
 const express = require('express');
+const { withGenerationAdmission } = require('~/server/middleware/generationAdmission');
 const {
   OpenAIChatCompletionController,
   ListModelsController,
@@ -61,7 +62,7 @@ router.use(rejectNonAdminRemoteAgentApi);
  * Response (non-streaming):
  * - Standard OpenAI chat.completion format
  */
-router.post('/chat/completions', checkAgentPermission, OpenAIChatCompletionController);
+router.post('/chat/completions', checkAgentPermission, withGenerationAdmission(OpenAIChatCompletionController));
 
 /**
  * @route GET /v1/models

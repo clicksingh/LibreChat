@@ -1,4 +1,5 @@
 const express = require('express');
+const { withGenerationAdmission } = require('~/server/middleware/generationAdmission');
 const { logger } = require('@librechat/data-schemas');
 const {
   createMessageFilterPii,
@@ -102,7 +103,7 @@ const resumeController = async (req, res, next) => {
  * @access Private
  * @returns {void}
  */
-router.post('/resume', resumeController);
+router.post('/resume', withGenerationAdmission(resumeController));
 
 /**
  * @route POST / (regular endpoint)
@@ -112,7 +113,7 @@ router.post('/resume', resumeController);
  * @param {express.Response} res - The response object, used to send back a response.
  * @returns {void}
  */
-router.post('/', controller);
+router.post('/', withGenerationAdmission(controller));
 
 /**
  * @route POST /:endpoint (ephemeral agents)
@@ -122,6 +123,6 @@ router.post('/', controller);
  * @param {express.Response} res - The response object, used to send back a response.
  * @returns {void}
  */
-router.post('/:endpoint', controller);
+router.post('/:endpoint', withGenerationAdmission(controller));
 
 module.exports = router;

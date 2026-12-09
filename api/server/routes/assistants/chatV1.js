@@ -1,4 +1,5 @@
 const express = require('express');
+const { withGenerationAdmission } = require('~/server/middleware/generationAdmission');
 const {
   rejectManagedAssistantEndpoint,
 } = require('~/server/middleware/enforceManagedChatEndpoint');
@@ -32,7 +33,7 @@ router.post(
   validateAssistant,
   validateConvoAccess,
   setHeaders,
-  chatController,
+  withGenerationAdmission(chatController),
 );
 
 module.exports = router;

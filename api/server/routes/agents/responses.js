@@ -20,6 +20,7 @@
  * @see https://openresponses.org/specification
  */
 const express = require('express');
+const { withGenerationAdmission } = require('~/server/middleware/generationAdmission');
 const {
   createResponse,
   getResponse,
@@ -84,7 +85,7 @@ router.use(rejectNonAdminRemoteAgentApi);
  *   "usage": { ... }
  * }
  */
-router.post('/', checkAgentPermission, createResponse);
+router.post('/', checkAgentPermission, withGenerationAdmission(createResponse));
 
 /**
  * @route GET /v1/responses/models
