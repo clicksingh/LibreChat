@@ -7195,6 +7195,25 @@ class GenerationJobManagerClass {
   }
 
   /**
+   * Settle locally owned generations before waiting on HTTP drain. An open
+   * provider request can itself keep the drain pending until the process is
+   * killed, leaving a running Redis epoch whose owner can never acknowledge
+   * a replacement. Abort only exact locally owned runtimes and retain the
+   * transport/store until post-drain destroy. Never replay interrupted tools.
+   */
+  async settleOwnedJobsForShutdown(): Promise<void> {
+    this.prepareForShutdown();
+    for (const [streamId, createdAt] of this.ownedJobs) {
+      const runtime = this.runtimeState.get(streamId);
+      if (runtime?.createdAt === createdAt) {
+        runtime.abortController.abort();
+      }
+    }
+    await this.drainSubscriberCleanups();
+    await this.finalizeOwnedJobsForShutdown();
+  }
+
+  /**
    * Destroy the manager.
    * Cleans up all resources including runtime state, buffers, and stores.
    */

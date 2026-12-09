@@ -3250,6 +3250,38 @@ describe('GenerationJobManager startup telemetry', () => {
     );
   });
 
+  it('settles the exact local owner before HTTP drain and preserves remote jobs', async () => {
+    const jobStore = new InMemoryJobStore({ ttlAfterComplete: 60_000 });
+    jest.spyOn(jobStore, 'destroy').mockResolvedValue();
+    const manager = new GenerationJobManagerClass();
+    manager.configure({
+      jobStore,
+      eventTransport: new InMemoryEventTransport(),
+      isRedis: false,
+      cleanupOnComplete: false,
+    });
+    manager.initialize();
+    const local = await manager.createJob('stream-pre-drain-local', 'user-1');
+    await jobStore.createJob('stream-pre-drain-remote', 'user-2');
+    try {
+      await manager.settleOwnedJobsForShutdown();
+      expect(local.abortController.signal.aborted).toBe(true);
+      await expect(jobStore.getJob('stream-pre-drain-local')).resolves.toMatchObject({
+        createdAt: local.createdAt,
+        status: 'error',
+        error: 'Generation interrupted because its server shut down',
+      });
+      await expect(jobStore.getJob('stream-pre-drain-remote')).resolves.toMatchObject({
+        status: 'running',
+      });
+      await expect(manager.createJob('stream-after-pre-drain', 'user-1')).rejects.toThrow(
+        'Generation job manager is shutting down',
+      );
+    } finally {
+      await manager.destroy();
+    }
+  });
+
   it('persists a partial response before shutdown terminal cleanup without a local subscriber', async () => {
     const jobStore = new InMemoryJobStore({ ttlAfterComplete: 60_000 });
     jest.spyOn(jobStore, 'destroy').mockResolvedValue();

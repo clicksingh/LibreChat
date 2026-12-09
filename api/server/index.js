@@ -110,7 +110,7 @@ const configureGenerationStreams = () => {
   // Stop active generations and close their SSE streams while the HTTP server drains.
   registerShutdownTask(
     'generation job manager prepare',
-    () => GenerationJobManager.prepareForShutdown(),
+    () => GenerationJobManager.settleOwnedJobsForShutdown(),
     {
       phase: 'pre-drain',
       priority: 100,
