@@ -1,5 +1,8 @@
 import { logger } from '@librechat/data-schemas';
-import { EModelEndpoint, EToolResources, AgentCapabilities, FileContext } from 'librechat-data-provider';
+import {
+  EModelEndpoint, EToolResources, AgentCapabilities, FileContext,
+  getCodeInputMaxBytes, codeInputError, isDirectCodeDocument,
+} from 'librechat-data-provider';
 import type { AgentToolResources, TFile, AgentBaseResource } from 'librechat-data-provider';
 import type { IMongoFile, AppConfig, IUser } from '@librechat/data-schemas';
 import type { FilterQuery, QueryOptions, ProjectionType } from 'mongoose';
@@ -119,25 +122,29 @@ const categorizeFileForToolResources = ({
   requestFileSet: Set<string>;
   processedResourceFiles: Set<string>;
 }): void => {
-  // Historical generated scratch files remain downloadable, but are not
-  // required execution inputs. Explicit uploads, workspace attachments and
-  // persisted agent resources retain their normal validation path.
-  if (
-    file.context === FileContext.execute_code &&
-    file.metadata?.codeEnvRef?.kind === 'user' &&
-    file.metadata.workspaceFileAttachment !== true &&
-    !requestFileSet.has(file.file_id) &&
-    /\.(?:pdf|docx|xlsx|csv|pptx|png|jpe?g|html?|txt|md)\.(?:new|tmp|temp|part|bak)$/i.test(file.filename ?? '')
-  ) {
-    return;
-  }
+  const maxBytes = getCodeInputMaxBytes(process.env.CODEAPI_FILE_MAX_BYTES);
   if (file.metadata?.codeEnvRef) {
-    addFileToResource({
-      file,
-      resourceType: EToolResources.execute_code,
-      tool_resources,
-      processedResourceFiles,
-    });
+    // Historical generated artifacts can be downloadable without being
+    // eligible execution inputs. Never silently skip explicit or retained
+    // workspace inputs, and never use this policy as ownership authority.
+    const historicalGenerated =
+      file.context === FileContext.execute_code &&
+      file.metadata.codeEnvRef.kind === 'user' &&
+      file.metadata.workspaceFileAttachment !== true &&
+      !requestFileSet.has(file.file_id);
+    const eligibilityError = codeInputError(file.filename, file.bytes, maxBytes);
+    if (!historicalGenerated || !eligibilityError) {
+      addFileToResource({
+        file,
+        resourceType: EToolResources.execute_code,
+        tool_resources,
+        processedResourceFiles,
+      });
+    } else {
+      logger.debug?.('[primeResources] historical output excluded from execution', {
+        reason: eligibilityError,
+      });
+    }
     if (file.embedded === true) {
       addFileToResource({
         file,
@@ -154,9 +161,7 @@ const categorizeFileForToolResources = ({
   if (
     requestFileSet.has(file.file_id) &&
     file.embedded !== true &&
-    typeof file.filename === 'string' &&
-    /\.(docx|pdf|odt|txt|md|html?|xlsx|xls|xlsm|csv|ods|pptx)$/i.test(file.filename) &&
-    file.bytes <= 50 * 1024 * 1024
+    isDirectCodeDocument(file.filename, file.bytes, maxBytes)
   ) {
     addFileToResource({
       file,

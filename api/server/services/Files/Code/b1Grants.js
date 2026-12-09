@@ -6,19 +6,10 @@
  * Cross-conversation reuse requires a matching, user-owned Mongo file record.
  */
 const { createHash } = require('crypto');
-/** CodeAPI accepts bounded, non-executable office/web/image inputs.
- * File identity, owner, tenant, scope, size and source SHA are checked
- * separately below before any sandbox grant is issued. */
-const SAFE_INPUT_FILE = /\.(?:docx|pdf|odt|txt|md|html?|xlsx|xls|csv|ods|pptx|png|jpe?g|webp|gif)$/i;
+const { getCodeInputMaxBytes, codeInputNameError, codeInputSizeError } = require('librechat-data-provider');
 const SAFE = /^[A-Za-z0-9._-]{1,200}$/;
-const NAME = /^[A-Za-z0-9_. -]{1,180}$/;
 const LIMIT = 20;
-const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
-const configuredMaxBytes = Number(process.env.CODEAPI_FILE_MAX_BYTES);
-const MAX_BYTES =
-  Number.isSafeInteger(configuredMaxBytes) && configuredMaxBytes > 0
-    ? configuredMaxBytes
-    : DEFAULT_MAX_BYTES;
+const MAX_BYTES = getCodeInputMaxBytes(process.env.CODEAPI_FILE_MAX_BYTES);
 
 function scopeError(code) {
   const error = new Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
@@ -51,8 +42,8 @@ function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
     if (!SAFE.test(ref.resource_id) || !SAFE.test(ref.storage_session_id) || !SAFE.test(ref.id)) {
       throw scopeError('CODEAPI_FILE_REFERENCE_INVALID');
     }
-    if (!NAME.test(name)) throw scopeError('CODEAPI_FILE_NAME_INVALID');
-    if (!SAFE_INPUT_FILE.test(name)) throw scopeError('CODEAPI_FILE_TYPE_UNSUPPORTED');
+    const nameError = codeInputNameError(name);
+    if (nameError) throw scopeError(nameError);
     if (ref.kind === 'user' && ref.resource_id !== userId) {
       throw scopeError('CODEAPI_FILE_OWNER_MISMATCH');
     }
@@ -71,9 +62,7 @@ function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
         proof.storage_session_id === ref.storage_session_id &&
         proof.file_id === ref.id &&
         file.filename === name &&
-        Number.isSafeInteger(file.bytes) &&
-        file.bytes > 0 &&
-        file.bytes <= MAX_BYTES &&
+        !codeInputSizeError(file.bytes, MAX_BYTES) &&
         (ref.kind !== 'project' || file.metadata?.workspaceFileAttachment === true)
       );
     });

@@ -33,6 +33,8 @@ const {
   ErrorTypes,
   mergeFileConfig,
   getEndpointFileConfig,
+  getCodeInputMaxBytes,
+  isDirectCodeDocument,
 } = require('librechat-data-provider');
 const { filterFilesByAgentAccess } = require('~/server/services/Files/permissions');
 const { createFile, getFiles, updateFile, claimCodeFile } = require('~/models');
@@ -1067,10 +1069,9 @@ const primeFiles = async (options) => {
       const directInput =
         file.user?.toString() === req?.user?.id?.toString() &&
         file.context !== FileContext.execute_code &&
-        /\.(docx|pdf|odt|txt|md|html?|xlsx|xls|xlsm|csv|ods|pptx)$/i.test(file.filename ?? '') &&
-        Number.isFinite(file.bytes) &&
-        file.bytes > 0 &&
-        file.bytes <= 50 * 1024 * 1024;
+        isDirectCodeDocument(
+          file.filename, file.bytes, getCodeInputMaxBytes(process.env.CODEAPI_FILE_MAX_BYTES),
+        );
       if (!directInput) {
         skippedNoRef += 1;
         continue;

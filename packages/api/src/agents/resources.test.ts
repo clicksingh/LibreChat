@@ -64,7 +64,9 @@ describe('primeResources', () => {
     const explicit = makeFile('explicit', 'explicit.pdf.tmp');
     const workspace = makeFile('workspace', 'retained.pdf.bak');
     workspace.metadata!.workspaceFileAttachment = true;
-    const files = [final, scratch, explicit, workspace];
+    const unsupported = makeFile('unsupported', 'script.py');
+    const oversized = { ...makeFile('oversized', 'big.pdf'), bytes: 50 * 1024 * 1024 + 1 };
+    const files = [final, scratch, explicit, workspace, unsupported, oversized];
     const result = await primeResources({
       req: mockReq,
       getFiles: mockGetFiles,
