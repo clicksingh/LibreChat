@@ -20,6 +20,12 @@ const MAX_BYTES =
     ? configuredMaxBytes
     : DEFAULT_MAX_BYTES;
 
+function scopeError(code) {
+  const error = new Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
+  error.code = code;
+  return error;
+}
+
 function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
   const userId = String(req?.user?.id || '');
   if (
@@ -28,7 +34,7 @@ function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
     sessionFiles.length > LIMIT ||
     !Array.isArray(dbFiles)
   ) {
-    throw new Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
+    throw scopeError('CODEAPI_FILE_GRANT_SHAPE_INVALID');
   }
   const tenantId = req.user?.tenantId == null ? null : String(req.user.tenantId);
   const projectId =
@@ -39,20 +45,19 @@ function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
   const seen = new Set();
   for (const ref of sessionFiles) {
     const name = ref?.name;
-    if (
-      !ref ||
-      !['user', 'project'].includes(ref.kind) ||
-      !SAFE.test(ref.resource_id) ||
-      !SAFE.test(ref.storage_session_id) ||
-      !SAFE.test(ref.id) ||
-      !NAME.test(name) ||
-      !SAFE_INPUT_FILE.test(name) ||
-      (ref.kind === 'user' && ref.resource_id !== userId) ||
-      (ref.kind === 'project' && (!projectId || projectId !== ref.resource_id))
-    ) {
-      // Unsupported skill, agent, arbitrary file, or mismatched workspace:
-      // refuse the whole run instead of silently dropping input.
-      throw new Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
+    if (!ref || !['user', 'project'].includes(ref.kind)) {
+      throw scopeError('CODEAPI_FILE_GRANT_SHAPE_INVALID');
+    }
+    if (!SAFE.test(ref.resource_id) || !SAFE.test(ref.storage_session_id) || !SAFE.test(ref.id)) {
+      throw scopeError('CODEAPI_FILE_REFERENCE_INVALID');
+    }
+    if (!NAME.test(name)) throw scopeError('CODEAPI_FILE_NAME_INVALID');
+    if (!SAFE_INPUT_FILE.test(name)) throw scopeError('CODEAPI_FILE_TYPE_UNSUPPORTED');
+    if (ref.kind === 'user' && ref.resource_id !== userId) {
+      throw scopeError('CODEAPI_FILE_OWNER_MISMATCH');
+    }
+    if (ref.kind === 'project' && (!projectId || projectId !== ref.resource_id)) {
+      throw scopeError('CODEAPI_FILE_PROJECT_SCOPE_MISMATCH');
     }
     const matching = dbFiles.filter((file) => {
       const proof = file?.metadata?.codeEnvRef;
@@ -76,7 +81,23 @@ function authorizedFileGrants({ req, sessionFiles, dbFiles }) {
     // user-owned metadata associations with the SAME source identity. That
     // is valid reuse, not a forged duplicate. Reject inconsistent byte sizes.
     if (!matching.length || matching.some((f) => f.bytes !== matching[0].bytes)) {
-      throw new Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
+      const sameStorageIdentity = dbFiles.filter((file) => {
+        const proof = file?.metadata?.codeEnvRef;
+        return (
+          proof?.kind === ref.kind &&
+          proof.id === ref.resource_id &&
+          proof.storage_session_id === ref.storage_session_id &&
+          proof.file_id === ref.id &&
+          file.filename === name
+        );
+      });
+      if (sameStorageIdentity.some((file) => Number(file.bytes) > MAX_BYTES)) {
+        throw scopeError('CODEAPI_FILE_INPUT_TOO_LARGE');
+      }
+      if (sameStorageIdentity.some((file) => !Number.isSafeInteger(file.bytes) || file.bytes <= 0)) {
+        throw scopeError('CODEAPI_FILE_SIZE_INVALID');
+      }
+      throw scopeError('CODEAPI_FILE_IDENTITY_MISMATCH');
     }
     const key = [ref.kind, ref.resource_id, ref.storage_session_id, ref.id, name].join(':');
     if (seen.has(key)) throw new Error('CODEAPI_EXECUTION_INPUT_DUPLICATE');
@@ -132,7 +153,7 @@ async function resolveAuthorizedFileGrants({
 }) {
   const files = initialSessions?.get?.('execute_code')?.files ?? [];
   if (!Array.isArray(files) || files.length > LIMIT) {
-    throw new Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
+    throw scopeError('CODEAPI_FILE_GRANT_SHAPE_INVALID');
   }
   if (files.length === 0) return Object.freeze([]);
   if (typeof getFiles !== 'function') throw new Error('CODEAPI_EXECUTION_FILES_DB_UNAVAILABLE');
@@ -167,7 +188,7 @@ async function resolveAuthorizedFileGrants({
         file.bytes === grant.bytes
       );
     });
-    if (!original) throw Error('CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED');
+    if (!original) throw scopeError('CODEAPI_FILE_IDENTITY_MISMATCH');
     const sha256 = await hashFile(req, original);
     if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) {
       throw Error('CODEAPI_EXECUTION_HASH_SOURCE_UNAVAILABLE');

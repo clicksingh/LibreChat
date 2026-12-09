@@ -56,7 +56,10 @@ import { getLLMConfig as getAnthropicLLMConfig } from '~/endpoints/anthropic/llm
 import { resolveStreamLimits, resolveSubagentMaxTurns } from '~/agents/config';
 import { CREATE_FILE_TOOL_NAME, EDIT_FILE_TOOL_NAME } from '~/agents/tools';
 import { getProviderConfig } from '~/endpoints/config/providers';
-import { buildStaffWorkstationContract } from '~/agents/staffWorkstationContract';
+import {
+  buildStaffWorkstationContract,
+  requiresSequentialCBBridgeToolCalls,
+} from '~/agents/staffWorkstationContract';
 import { extractDefaultParams } from '~/endpoints/openai/llm';
 import { resolveHeaders, createSafeUser } from '~/utils/env';
 import { getAgentCheckpointer } from '~/agents/checkpointer';
@@ -1399,6 +1402,18 @@ export async function createRun({
       modelParameters,
     ) as t.RunLLMConfig;
 
+    const toolNames = (agent.toolDefinitions ?? []).map((definition) => definition.name);
+    if (
+      provider === Providers.OPENAI &&
+      requiresSequentialCBBridgeToolCalls(toolNames)
+    ) {
+      const openAIConfig = llmConfig as t.RunLLMConfig & OpenAIClientOptions;
+      openAIConfig.modelKwargs = {
+        ...(openAIConfig.modelKwargs ?? {}),
+        parallel_tool_calls: false,
+      };
+    }
+
     const joinInstructionMap = (map?: Record<string, unknown>) =>
       Object.values(map ?? {})
         .filter((value): value is string => typeof value === 'string' && value !== '')
@@ -1410,7 +1425,7 @@ export async function createRun({
 
     const managedStaffContract = buildStaffWorkstationContract({
       endpoint: agent.endpoint ?? undefined,
-      toolNames: (agent.toolDefinitions ?? []).map((definition) => definition.name),
+      toolNames,
       isSubagent,
     });
     const systemContent = [managedStaffContract, toolInstructions, agent.instructions ?? '']

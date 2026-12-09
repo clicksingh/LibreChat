@@ -144,7 +144,10 @@ test('reject model forged ref, missing DB, conflicting records and bad extension
   );
   for (const ext of ['js', 'sh', 'exe', 'py', 'xlsm']) {
     const executable = file(`unsafe.${ext}`, `f-${ext}`);
-    assert.throws(() => grants([executable]), /UNVERIFIED/);
+    assert.throws(
+      () => grants([executable]),
+      (error) => error?.message.includes('UNVERIFIED') && error?.code === 'CODEAPI_FILE_TYPE_UNSUPPORTED',
+    );
   }
 });
 test('office, web and image inputs used by CodeAPI remain grantable', () => {
@@ -168,9 +171,15 @@ test('generated PDFs up to CodeAPI 50 MiB boundary remain grantable', () => {
   assert.equal(got[0].bytes, 42925916);
 });
 
-test('oversized, zero-byte and too-many inputs cannot be signed', () => {
-  assert.throws(() => grants([{ ...a, bytes: 0 }]), /UNVERIFIED/);
-  assert.throws(() => grants([{ ...a, bytes: 50 * 1024 * 1024 + 1 }]), /UNVERIFIED/);
+test('oversized, zero-byte and too-many inputs cannot be signed with specific diagnostics', () => {
+  assert.throws(
+    () => grants([{ ...a, bytes: 0 }]),
+    (error) => error?.message.includes('UNVERIFIED') && error?.code === 'CODEAPI_FILE_SIZE_INVALID',
+  );
+  assert.throws(
+    () => grants([{ ...a, bytes: 50 * 1024 * 1024 + 1 }]),
+    (error) => error?.message.includes('UNVERIFIED') && error?.code === 'CODEAPI_FILE_INPUT_TOO_LARGE',
+  );
   assert.throws(
     () =>
       authorizedFileGrants({

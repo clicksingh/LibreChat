@@ -1067,10 +1067,10 @@ const primeFiles = async (options) => {
       const directInput =
         file.user?.toString() === req?.user?.id?.toString() &&
         file.context !== FileContext.execute_code &&
-        /\.(docx|pdf|odt|txt|md|xlsx|xls|xlsm|csv|ods)$/i.test(file.filename ?? '') &&
+        /\.(docx|pdf|odt|txt|md|html?|xlsx|xls|xlsm|csv|ods|pptx)$/i.test(file.filename ?? '') &&
         Number.isFinite(file.bytes) &&
         file.bytes > 0 &&
-        file.bytes <= 25 * 1024 * 1024;
+        file.bytes <= 50 * 1024 * 1024;
       if (!directInput) {
         skippedNoRef += 1;
         continue;

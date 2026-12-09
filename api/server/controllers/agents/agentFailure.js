@@ -182,6 +182,7 @@ function buildRecoveryReceipt({
     startedAt: safeTime(startedAt),
     failedAt: safeTime(failedAt),
     failureClass: classifyAgentFailure(error),
+    failureCode: safeId(error?.code ?? error?.response?.data?.error?.code),
     upstreamStatus:
       Number.isInteger(Number(error?.status ?? error?.response?.status)) &&
       Number(error?.status ?? error?.response?.status) >= 100 &&

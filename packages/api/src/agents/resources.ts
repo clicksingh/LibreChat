@@ -143,8 +143,8 @@ const categorizeFileForToolResources = ({
     requestFileSet.has(file.file_id) &&
     file.embedded !== true &&
     typeof file.filename === 'string' &&
-    /\.(docx|pdf|odt|txt|md|xlsx|xls|xlsm|csv|ods)$/i.test(file.filename) &&
-    file.bytes <= 25 * 1024 * 1024
+    /\.(docx|pdf|odt|txt|md|html?|xlsx|xls|xlsm|csv|ods|pptx)$/i.test(file.filename) &&
+    file.bytes <= 50 * 1024 * 1024
   ) {
     addFileToResource({
       file,

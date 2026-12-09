@@ -32,6 +32,27 @@ describe('deterministic interruption receipts', () => {
     expect(receipt.sideEffectsAutoReplayed).toBe(false);
   });
 
+  it('persists a bounded machine-readable file-validation reason without raw diagnostics', () => {
+    const receipt = buildRecoveryReceipt({
+      ...base,
+      error: {
+        message: 'CODEAPI_EXECUTION_INPUT_SCOPE_UNVERIFIED',
+        code: 'CODEAPI_FILE_INPUT_TOO_LARGE',
+      },
+    });
+    expect(receipt.failureClass).toBe('file_scope_validation');
+    expect(receipt.failureCode).toBe('CODEAPI_FILE_INPUT_TOO_LARGE');
+    expect(JSON.stringify(receipt)).not.toContain('INPUT_SCOPE_UNVERIFIED');
+  });
+
+  it('drops unbounded or unsafe failure-code text from receipts', () => {
+    const receipt = buildRecoveryReceipt({
+      ...base,
+      error: { status: 500, code: 'unsafe code with spaces and /secret/path' },
+    });
+    expect(receipt.failureCode).toBeNull();
+  });
+
   it('confirms a completed read and marks it only as read-only', () => {
     const receipt = buildRecoveryReceipt({
       ...base,

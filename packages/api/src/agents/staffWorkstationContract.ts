@@ -16,6 +16,32 @@ export function isCBBridgeToolName(name: string): boolean {
   return BRIDGE_SERVER_PATTERN.test(name.slice(index + separator.length));
 }
 
+const SERIAL_CB_BRIDGE_TOOLS = new Set([
+  'write_file',
+  'edit_block',
+  'create_directory',
+  'move_file',
+  'start_process',
+  'interact_with_process',
+  'force_terminate',
+]);
+
+/**
+ * A CB Bridge session that exposes any state-changing PC tool must use one
+ * model tool call per turn. This prevents dependent operations such as
+ * write_file -> start_process from being emitted as siblings and racing in
+ * ToolNode's normal Promise.all batch execution. Read-only bridge sessions
+ * deliberately stay parallel-capable.
+ */
+export function requiresSequentialCBBridgeToolCalls(toolNames: string[]): boolean {
+  const separator = Constants.mcp_delimiter;
+  return toolNames.some((name) => {
+    if (!isCBBridgeToolName(name)) return false;
+    const index = name.lastIndexOf(separator);
+    return index > 0 && SERIAL_CB_BRIDGE_TOOLS.has(name.slice(0, index));
+  });
+}
+
 export function buildStaffWorkstationContract({
   endpoint,
   toolNames,
@@ -51,7 +77,7 @@ export function buildStaffWorkstationContract({
 
   lines.push(
     canBridge
-      ? '- CB Bridge tools are exposed for this turn. Use their exact tool names for authorized PC tasks; re-check after permission changes or reconnect.'
+      ? '- CB Bridge tools are exposed for this turn. Use their exact tool names for authorized PC tasks; re-check after permission changes or reconnect. For terminal processes, prefer read_process_output wait_ms over launching Start-Sleep helper commands; dependent PC edits and process launches must complete in order.'
       : '- No CB Bridge tool is exposed in this turn. Do not claim physical-PC access; check again only when the offered tools change.',
   );
   if (canCode) {

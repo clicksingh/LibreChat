@@ -366,6 +366,29 @@ describe('primeResources', () => {
       expect(result.tool_resources?.[EToolResources.file_search]).toBeUndefined();
     });
 
+    it('routes a 41 MiB unindexed PDF to execution within the CodeAPI file contract', async () => {
+      const file = {
+        user: 'user1',
+        file_id: 'file1',
+        filename: 'Combined_Parts_1-4.pdf',
+        filepath: '/uploads/book.pdf',
+        object: 'file' as const,
+        type: 'application/pdf',
+        bytes: 41 * 1024 * 1024,
+        embedded: false,
+        usage: 0,
+      };
+      const result = await primeResources({
+        req: mockReq,
+        appConfig: mockAppConfig,
+        getFiles: mockGetFiles,
+        requestFileSet,
+        attachments: Promise.resolve([file]),
+        tool_resources: {},
+      });
+      expect(result.tool_resources?.[EToolResources.execute_code]?.files).toEqual([file]);
+    });
+
     it('does not import non-requested or oversize unindexed documents', async () => {
       const files = [
         {
@@ -386,7 +409,7 @@ describe('primeResources', () => {
           filepath: '/x',
           object: 'file' as const,
           type: 'application/octet-stream',
-          bytes: 30 * 1024 * 1024,
+          bytes: 55 * 1024 * 1024,
           embedded: false,
           usage: 0,
         },

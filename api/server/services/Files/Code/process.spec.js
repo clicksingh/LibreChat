@@ -2174,10 +2174,17 @@ describe('Code Process', () => {
       expect(result.toolContext).toContain('/mnt/data/accounts.xlsx');
     });
 
+    it('stages a 41 MiB PDF within the CodeAPI input boundary', async () => {
+      getFiles.mockResolvedValue([{ ...input('user-123', 41 * 1024 * 1024), filename: 'book.pdf' }]);
+      const result = await prime();
+      expect(result.files).toHaveLength(1);
+      expect(result.files[0].name).toBe('book.pdf');
+    });
+
     it('denies same-user-sibling implicit imports, foreign users and oversized files', async () => {
       getFiles.mockResolvedValue([input('other-user')]);
       expect((await prime()).files).toHaveLength(0);
-      getFiles.mockResolvedValue([input('user-123', 30 * 1024 * 1024)]);
+      getFiles.mockResolvedValue([input('user-123', 55 * 1024 * 1024)]);
       expect((await prime()).files).toHaveLength(0);
       expect(updateFile).not.toHaveBeenCalled();
     });

@@ -1,4 +1,8 @@
-import { buildStaffWorkstationContract, isCBBridgeToolName } from './staffWorkstationContract';
+import {
+  buildStaffWorkstationContract,
+  isCBBridgeToolName,
+  requiresSequentialCBBridgeToolCalls,
+} from './staffWorkstationContract';
 
 const BRIDGE_READ = 'read_file_mcp_cbhr-pc-pc-abcdef12-aabbccddee';
 const BRIDGE_SCREEN = 'screenshot_mcp_cbhr-pc-pc-abcdef12-aabbccddee';
@@ -61,6 +65,15 @@ describe('CBHR AI staff workstation prompt', () => {
     expect(isCBBridgeToolName('read_file_mcp_other-server')).toBe(false);
     expect(isCBBridgeToolName('read_file_mcp_cbhr-pc-')).toBe(false);
     expect(isCBBridgeToolName('_mcp_cbhr-pc-2')).toBe(false);
+  });
+
+  test('serializes only state-changing CB Bridge tool surfaces', () => {
+    expect(requiresSequentialCBBridgeToolCalls(['read_file_mcp_cbhr-pc'])).toBe(false);
+    expect(requiresSequentialCBBridgeToolCalls(['search_files_mcp_cbhr-pc'])).toBe(false);
+    expect(requiresSequentialCBBridgeToolCalls(['start_process_mcp_cbhr-pc'])).toBe(true);
+    expect(requiresSequentialCBBridgeToolCalls(['write_file_mcp_cbhr-pc'])).toBe(true);
+    expect(requiresSequentialCBBridgeToolCalls(['edit_block_mcp_cbhr_pc_11111111-1111-4111-8111-111111111111'])).toBe(true);
+    expect(requiresSequentialCBBridgeToolCalls(['start_process_mcp_other-server'])).toBe(false);
   });
 
   test('live fixed-alias CBHR PC tools activate workstation intelligence', () => {
