@@ -26,3 +26,7 @@ The target architecture is documented in companion Admin PR #1 at `docs/model-po
 - Do not claim model-policy completion without normal-chat USER and ADMIN Playwright tests that verify the actual upstream model/control request.
 
 - For CBHR managed models, the internal publisher is the runtime transaction boundary: canonical policy revision and owned role projections commit in one Mongo transaction. Do not add a second publication/replay collection or let CBHR Admin pre-commit the revision before calling LibreChat.
+
+## CBHR production recovery baseline (2026-12-09)
+
+Read docs/CBHR_RECOVERY_CLOSEOUT_20261209.md before operational work. It supersedes historical release status. Use guarded maintenance, policy parity, and explicit crash ownership evidence.
