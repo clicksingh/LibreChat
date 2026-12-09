@@ -1,5 +1,5 @@
 import { logger } from '@librechat/data-schemas';
-import { EModelEndpoint, EToolResources, AgentCapabilities } from 'librechat-data-provider';
+import { EModelEndpoint, EToolResources, AgentCapabilities, FileContext } from 'librechat-data-provider';
 import type { AgentToolResources, TFile, AgentBaseResource } from 'librechat-data-provider';
 import type { IMongoFile, AppConfig, IUser } from '@librechat/data-schemas';
 import type { FilterQuery, QueryOptions, ProjectionType } from 'mongoose';
@@ -119,6 +119,18 @@ const categorizeFileForToolResources = ({
   requestFileSet: Set<string>;
   processedResourceFiles: Set<string>;
 }): void => {
+  // Historical generated scratch files remain downloadable, but are not
+  // required execution inputs. Explicit uploads, workspace attachments and
+  // persisted agent resources retain their normal validation path.
+  if (
+    file.context === FileContext.execute_code &&
+    file.metadata?.codeEnvRef?.kind === 'user' &&
+    file.metadata.workspaceFileAttachment !== true &&
+    !requestFileSet.has(file.file_id) &&
+    /\.(?:pdf|docx|xlsx|csv|pptx|png|jpe?g|html?|txt|md)\.(?:new|tmp|temp|part|bak)$/i.test(file.filename ?? '')
+  ) {
+    return;
+  }
   if (file.metadata?.codeEnvRef) {
     addFileToResource({
       file,

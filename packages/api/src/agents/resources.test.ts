@@ -46,6 +46,38 @@ describe('primeResources', () => {
     requestFileSet = new Set(['file1', 'file2', 'file3']);
   });
 
+  it('keeps historical scratch artifacts downloadable without priming them as mandatory inputs', async () => {
+    const makeFile = (id: string, filename: string): TFile => ({
+      user: 'user1',
+      file_id: id,
+      filename,
+      filepath: '/uploads/' + filename,
+      object: 'file',
+      type: 'application/pdf',
+      bytes: 7891820,
+      usage: 0,
+      context: 'execute_code' as TFile['context'],
+      metadata: { codeEnvRef: { kind: 'user', id: 'user1', storage_session_id: 'ul-' + id, file_id: 'f-' + id } },
+    });
+    const final = makeFile('final', 'Completed_Book__final.pdf');
+    const scratch = makeFile('scratch', 'Completed_Book__final.pdf.new');
+    const explicit = makeFile('explicit', 'explicit.pdf.tmp');
+    const workspace = makeFile('workspace', 'retained.pdf.bak');
+    workspace.metadata!.workspaceFileAttachment = true;
+    const files = [final, scratch, explicit, workspace];
+    const result = await primeResources({
+      req: mockReq,
+      getFiles: mockGetFiles,
+      requestFileSet: new Set(['explicit']),
+      attachments: Promise.resolve(files),
+      tool_resources: undefined,
+    });
+    expect(result.attachments).toEqual(files);
+    expect(result.tool_resources?.execute_code?.files?.map(f => f?.file_id)).toEqual([
+      'final', 'explicit', 'workspace',
+    ]);
+  });
+
   describe('when `context` capability is enabled and tool_resources has "context" file_ids', () => {
     it('should fetch context files and include them in attachments', async () => {
       const mockOcrFiles: TFile[] = [
